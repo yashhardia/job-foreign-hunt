@@ -1,66 +1,103 @@
-# 🌍 GlobalHunt AI - Foreign Job Finder & Multi-Profile Match Engine
+# GlobalHunt AI: Foreign Job Finder and Match Engine
 
-**GlobalHunt AI** is an intelligent web application built to search, score, and track international software engineering jobs with **Firecrawl API**, **Apify API**, and **Curly LLM Web Search API** integrations. 
+GlobalHunt AI is a single-page web app for finding, scoring and tracking international software engineering jobs. It searches job sources through the **Firecrawl** and **Apify** APIs, scores each job against a candidate profile with a weighted match engine (skills, visa/relocation, experience, location), and tracks applications on a kanban board.
 
-It evaluates candidate profiles against foreign job requirements—prioritizing technical skills, experience alignment, **Visa Sponsorship**, and **Relocation packages**—with a strict match rating system and one-click direct application redirects.
+> **Status:** personal project, written in plain JavaScript (React 18, Node.js). There is no TypeScript, no GraphQL and no automated test suite yet. See [Known limitations](#known-limitations) and [Planned improvements](#planned-improvements).
 
----
+## Features
 
-## 🌟 Key Features
+- **Job search with Firecrawl.** Calls the Firecrawl search endpoint and turns the raw JSON response into individual job listings.
+- **Job scraping with Apify.** Runs an Apify Actor (a public LinkedIn jobs scraper) and maps the dataset items to job cards.
+- **Scrape-by-URL tab.** Paste a job posting URL to extract it.
+- **Curly search proxy.** `POST /api/curly-search` on the local server forwards a query to either the Apify Actor `curly/simple-serp-api` (when an Apify token is supplied) or the Curly web-search endpoint. `curly-search.html` is a small page for trying it out.
+- **Match engine.** Scores each job from 0 to 100 against the active profile (details below).
+- **Multiple candidate profiles.** Switch profiles from the header; all match scores are recalculated.
+- **Paste-to-profile.** Paste resume text and the app extracts skills, experience and target roles into a new profile. This is text and keyword extraction, not file upload or OCR.
+- **Application tracker.** Kanban board with four stages: Saved, Applied, Interviewing, Offer. Per-job notes are kept in the browser.
+- **Demo mode.** Ships with sample postings from several countries, plus remote roles, so the app works without API keys.
 
-### 1. 🔑 Multi-API Integrations (Firecrawl, Apify & Curly LLM Search)
-- **Firecrawl API (`fc-...`)**: Deep web search across global tech job portals, company career pages, and URL scraping. Includes a smart JSON payload extractor that parses raw Firecrawl API search responses into individual job listings.
-- **Apify API (`apify_api_...`)**: Runs specialized LinkedIn, Indeed, and Glassdoor job scrapers on Apify.
-- **Curly LLM Web Search API (`curly-search.html`)**: A dedicated separate page to test and evaluate structured web search JSON outputs for AI agents.
-- **Demo & Fallback Mode**: Ships pre-loaded with realistic foreign job postings (Germany, Netherlands, UK, Canada, Japan, USA, Remote) so you can use the application immediately even without API keys.
+## Match scoring
 
-### 2. 🎯 Match Rating & Scoring Engine
-Scores jobs against the candidate's active profile using a weighted algorithm (45% Skills, 25% Visa/Relocation, 15% Experience, 15% Location):
-- 🔥 **90% – 100%**: **Apply Immediately** (High Priority Match with glowing emerald badge)
-- 👍 **80% – 89%**: **Apply** (Strong Fit with blue badge)
-- 💡 **70% – 79%**: **Consider** (Good Fit / minor skill gaps with amber badge)
-- 🔍 **< 70%**: Low Match (Filterable)
+Implemented in `src/services/matchEngine.js` and mirrored in `index.html`.
 
-### 3. 👤 Multi-Candidate Profile Engine & Yash Hardia Resume Integration
-- **Pre-Loaded Resume**: Includes **Yash Hardia**'s parsed candidate profile (*Senior Full Stack Software Engineer — 9+ Yrs Experience in React, Angular, Java, Spring Boot, Node.js, AWS, Docker, Microservices, Kafka*).
-- **Multi-Profile Selector**: Switch profiles with a single click in the top navigation header or search bar to dynamically re-evaluate all job match ratings.
-- **Resume Parser**: Paste raw resume text or OCR to automatically extract technical skills, experience level, and target job titles into a new profile.
+| Factor | Weight | How it is scored |
+|---|---|---|
+| Skills | 45% | Share of the job's required skills found in the profile. If the job lists none, common technology keywords are extracted from the description. |
+| Visa / relocation | 25% | Full score if the candidate needs no visa, or the job offers sponsorship or relocation. High for remote roles, low if a visa is needed and none is offered. |
+| Experience | 15% | Full score if years of experience meet the minimum, with stepped reductions below it. |
+| Location | 15% | Whether the job's country is in the candidate's preferred countries, or remote. |
 
-### 4. ⚡ Dedicated Curly API Tester Page (`/curly-search.html`)
-- Test search queries specifically designed for AI agents and LLM sources.
-- Displays full JSON structure with syntax highlighting.
-- Features an **AI Agent Audit Panel** evaluating missing features (Full Markdown Extraction, Entity Schemas, Rate Limit Headers).
+| Score | Label |
+|---|---|
+| 90 to 100 | Apply Immediately |
+| 80 to 89 | Apply |
+| 70 to 79 | Consider |
+| Below 70 | Low Match |
 
----
+The scoring is rule-based string matching. It does not use a language model.
 
-## 🛠️ Project Structure
+## Tech stack
+
+- **Frontend:** React 18, Tailwind CSS, lucide-react icons
+- **Server:** Node.js built-in `http`, `https`, `fs` modules (no framework)
+- **APIs:** Firecrawl (`/v1/search`), Apify Actors, Curly web search
+- **Storage:** browser `localStorage` (profiles, tracker, notes, API keys); no database
+
+## Project structure
 
 ```text
 job-foreign-hunt/
-├── index.html            # Standalone zero-dependency React app (runs in any browser)
-├── curly-search.html     # Dedicated Curly LLM Search API tester & AI Agent evaluation page
-├── server.js             # Node 14+ compatible local development server
-├── package.json          # Node scripts and dependencies
+├── index.html           # The app that actually runs: React 18 (CDN), Babel standalone and Tailwind (CDN)
+├── curly-search.html    # Curly search API tester page
+├── server.js            # Static file server plus the /api/curly-search proxy
+├── package.json         # Scripts: dev / start / serve all run server.js
+├── vite.config.js       # Vite config for a modular build (not wired into package.json yet)
 ├── src/
-│   ├── App.jsx           # Main Application Component & State Management
-│   ├── main.jsx          # React DOM entry point
-│   ├── index.css         # Tailwind & custom CSS styles
-│   └── services/         # Firecrawl, Apify, and match engine services
-└── README.md             # Project documentation
+│   ├── App.jsx          # Modular copy of the app: state and layout
+│   ├── components/      # Navbar, JobCard, JobDetailModal, ProfileForm, TrackerBoard, ...
+│   └── services/        # firecrawlService, apifyService, matchEngine, mockJobs
+└── README.md
 ```
 
----
+`npm run dev` starts `server.js`, which serves `index.html`. The `src/` tree is the same app split into modules for a Vite build; Vite and its React plugin are not yet listed in `package.json`.
 
-## 🚀 Quick Start Guide
+## Getting started
 
-1. Navigate to the project directory:
-   ```bash
-   cd "C:\Users\my pc\.gemini\antigravity\scratch\job-foreign-hunt"
-   ```
-2. Start the local server:
-   ```bash
-   npm run dev
-   ```
-3. Open in your browser:
-   - **Main App**: [`http://localhost:3000`](http://localhost:3000)
-   - **Curly API Tester Page**: [`http://localhost:3000/curly-search.html`](http://localhost:3000/curly-search.html)
+Requires Node.js.
+
+```bash
+git clone https://github.com/yashhardia/job-foreign-hunt.git
+cd job-foreign-hunt
+npm install
+npm run dev
+```
+
+Then open:
+
+- Main app: http://localhost:3000
+- Curly API tester: http://localhost:3000/curly-search.html
+
+### API keys
+
+Keys are optional; without them the app runs in demo mode.
+
+- Enter your Firecrawl and Apify keys in the in-app key dialog. They are stored in your browser's `localStorage` and sent only to the Firecrawl and Apify APIs (and, for the Curly proxy, through your local server).
+- Alternatively, set `APIFY_API_TOKEN` as an environment variable for the server's `/api/curly-search` route.
+- Never commit keys. `.env` files are already in `.gitignore`.
+
+## Known limitations
+
+- Plain JavaScript only, with no type checking and no automated tests.
+- `index.html` and `src/` duplicate the same logic, so changes must be made twice until the Vite build is wired up.
+- The dev server is for local use only: CORS is open to all origins, requests are not validated, and static file paths are not sanitised.
+- `/api/curly-search`: if the Curly endpoint returns something that is not JSON, the server responds with a hardcoded set of sample results, and if the Apify request fails the request is never answered. Treat results from this route as test data, not live search.
+- API keys live in `localStorage`, which is acceptable for a local tool but not for a hosted deployment.
+- The match engine is keyword-based, so synonyms and context are not understood.
+
+## Planned improvements
+
+- Migrate to TypeScript and a single Vite-based source tree
+- Unit tests for the match engine and the response parsers
+- Harden the server (path handling, error responses, restricted CORS) or replace it with a framework
+- Remove the hardcoded fallback results from the Curly proxy
+- Persist data on the server instead of the browser
