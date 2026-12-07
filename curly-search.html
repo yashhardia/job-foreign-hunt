@@ -67,7 +67,8 @@
 
     // Default sample LLM search response structure for Curly API
     const SAMPLE_CURLY_JSON = {
-      "status": "success",
+      "status": "sample",
+      "source": "Static sample data, not a live response",
       "query": "Senior Full Stack Engineer React Node.js visa sponsorship Germany",
       "country": "Germany",
       "recency": "past_week",
@@ -140,25 +141,19 @@
             body: JSON.stringify({ query, country, recency, apifyToken })
           });
 
-          if (res.ok) {
-            const data = await res.json();
-            setJsonResponse(data);
-          } else {
-            // Fallback payload if response isn't JSON
-            await new Promise(r => setTimeout(r, 400));
-            setJsonResponse({
-              ...SAMPLE_CURLY_JSON,
-              query,
-              country,
-              recency,
-              fetched_at: new Date().toISOString()
-            });
+          let data;
+          try {
+            data = await res.json();
+          } catch (parseErr) {
+            data = { status: 'error', message: `Server returned a non-JSON response (HTTP ${res.status})` };
           }
+          // Show exactly what the server returned, including errors. No sample data is substituted.
+          setJsonResponse(res.ok ? data : { status: 'error', http_status: res.status, ...data });
         } catch (err) {
           console.log('Proxy fetch error:', err);
-          await new Promise(r => setTimeout(r, 500));
           setJsonResponse({
-            ...SAMPLE_CURLY_JSON,
+            status: 'error',
+            message: `Could not reach the local server: ${err.message}`,
             query,
             country,
             recency,
